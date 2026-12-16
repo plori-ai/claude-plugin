@@ -1,20 +1,16 @@
 # plori Claude Code plugin
 
-A one-install plugin for [plori](https://plori.ai): AI agents in persistent cloud
-environments with durable disks, real tools, and memory.
+Use [Plori](https://plori.ai) in Claude Code to search public X and Reddit posts.
+Generate speech and images.
+Render HTML scenes as MP4 videos.
+Check your prepaid balance.
 
-Installing this plugin gives Claude Code two things at once:
+The plugin connects Claude Code to 8 tools at `https://api.plori.ai/mcp` through `.mcp.json`.
+Sign in with OAuth 2.1 or use a Plori API key.
+The [bundled skill](skills/plori/SKILL.md) explains how to connect and use the tools.
+It matches the [skill served by Plori](https://plori.ai/.well-known/agent-skills/plori/SKILL.md).
 
-- **The plori MCP server** (`.mcp.json`): the remote server at `https://api.plori.ai/mcp`,
-  so `create_agent`, `invoke_agent`, `schedule_run`, and the rest become tools in your
-  session. Authentication is OAuth 2.1 (sign in once with an email code) or an API key.
-- **The plori skill** (`skills/plori/SKILL.md`): teaches Claude how to connect, create
-  agents, invoke them and read replies, answer human-in-the-loop requests, and schedule
-  deferred runs. Its content is the same one served at
-  `https://plori.ai/.well-known/agent-skills/plori/SKILL.md`.
-- **A background monitor** (`monitors/monitors.json`): tells Claude when one of your
-  runs finishes or pauses for an answer, without you asking. See
-  [Background runs](#background-runs).
+The [background monitor](#background-runs) uses the Plori CLI to report runs that finish or pause for input.
 
 ## Install
 
@@ -29,7 +25,9 @@ In a Claude Code conversation, add this marketplace and install the plugin:
 The reload command applies the plugin in the current session. Then ask Claude to
 connect Plori. It follows the bundled skill and shows a short pairing code when the
 client supports it. Open the verification page on your computer or phone, sign in,
-and approve the connection. Running an agent spends your prepaid balance.
+and approve the connection.
+To verify the connection for free, ask Claude to show your Plori balance with `get_credits`.
+Plori charges your prepaid balance at cost for speech and image generation.
 
 For installation from a shell, run:
 
@@ -56,24 +54,17 @@ Other MCP clients keep their ordinary OAuth or API-key authentication. See the
 
 ## Background runs
 
-A plori run often takes longer than the tool call that started it. Two parts of this
-plugin deal with that.
-
-### The run monitor
-
-The plugin declares one background monitor, `plori-runs`. It runs
-`plori watch --events terminal,input`, and Claude Code delivers one JSON line to Claude
-for every run on your account that ended or paused for a human answer:
+The `plori-runs` monitor uses the Plori CLI to watch Workspace runs.
+It runs `plori watch --events terminal,input`.
+Claude Code receives one JSON line for each run that ends or pauses for input.
 
 ```json
 {"event":"run.completed","status":"completed","run_id":"…","agent_name":"mate","url":"https://plori.ai/agent/…"}
 {"event":"run.awaiting_input","status":"awaiting_input","run_id":"…","pending_inputs":[{"tool_call_id":"…","kind":"approval","prompt":"…"}]}
 ```
 
-On a `run.completed`, `run.error`, or `run.cancelled` line, Claude reads the reply with
-`get_run_result` (or `plori result <agent> <run-id>`). On a `run.awaiting_input` line,
-Claude shows you the request and sends your decision with `answer_pending_input` (or
-`plori answer <run-id> <tool-call-id> --approve`).
+Read the result of a finished run with `plori result <agent> <run-id>`.
+For a run waiting for input, review the request in the Plori web app.
 
 The monitor needs the plori CLI, version 0.4.0 or later:
 
@@ -87,13 +78,10 @@ to stderr and exits; nothing else about the plugin changes. Monitors run only in
 interactive Claude Code CLI sessions, and they run unsandboxed at the same trust level
 as hooks.
 
-### Two timeout settings
+## MCP timeout settings
 
-`.mcp.json` sets `"timeout": 1800000` for the plori server. One `invoke_agent` or
-`get_run_result` call may then run for up to 30 minutes, which matches how long the
-server holds a call open. A per-server timeout of at least 1000 also raises that
-server's idle window to the same value, so a run that sends no progress for five
-minutes no longer aborts the call. This field needs Claude Code 2.1.203 or later.
+`.mcp.json` sets a 30-minute timeout (`1800000` milliseconds) for Plori tool calls.
+This field needs Claude Code 2.1.203 or later.
 
 Claude Code moves an MCP call that is still running after two minutes into a
 background task, so a long call stops blocking the conversation. To move calls sooner,
@@ -131,7 +119,7 @@ installed yourself. That script starts nothing when the CLI is missing.
 
 - Site: https://plori.ai
 - MCP connect guide: https://plori.ai/mcp
-- Integration front door: https://plori.ai/agents.md
+- Agent guide: https://plori.ai/agents.md
 - CLI on npm: https://www.npmjs.com/package/@plori/cli
 - Questions: dev@plori.ai
 
